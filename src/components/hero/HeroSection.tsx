@@ -1,18 +1,27 @@
-import { useScroll, useTransform, motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { media } from '../../lib/media';
 
 const HeroSection = () => {
-    const { scrollY } = useScroll();
-    const y = useTransform(scrollY, [0, 300], [0, -30]);
-    const opacity = useTransform(scrollY, [0, 300], [1, 0.7]);
-
     return (
-        <section className="relative h-screen w-full overflow-hidden flex items-center justify-center bg-black">
-            <motion.img
-                src="/MarcelinaWeb/marcelinaHero2.png"
-                alt="Hero"
-                style={{ y, opacity }}
-                className="absolute top-0 left-0 w-full h-full object-contain"
-            />
+        <section className="hero">
+            <div className="reveal">
+                <p className="kicker">Juan Lacaze</p>
+                <h1>Chacinados de elaboración propia.</h1>
+                <p className="lede">
+                    Desde nuestros orígenes en Juan Lacaze, elaboramos chacinados con carnes uruguayas seleccionadas en establecimientos de excelencia.
+                </p>
+                <div className="hero-actions">
+                    <Link className="text-link" to="/productos">Ver productos</Link>
+                    <Link className="text-link quiet" to="/contacto">Contacto</Link>
+                </div>
+            </div>
+            <figure className="hero-photo reveal">
+                <img
+                    src={media('products/jamon-crudo.png')}
+                    alt="Jamón crudo de Chacinados La Marcelina"
+                />
+                <figcaption>Jamón crudo</figcaption>
+            </figure>
         </section>
     );
 };

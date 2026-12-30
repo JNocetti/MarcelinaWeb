@@ -4,7 +4,7 @@ import Landing from '../components/Landing';
 
 const Home = () => {
     return (
-        <main>
+        <main id="contenido">
             <MainNavBar />
             <HeroSection />
             <Landing />
