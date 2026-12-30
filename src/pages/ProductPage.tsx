@@ -1,9 +1,8 @@
 import { ProductSection } from '../components/ProductSection';
-import MainNavBar from "../components/navbars/MainNavBar.tsx";
+
 const ProductPage = () => {
     return (
-        <main>
-            <MainNavBar />
+        <main id="contenido">
             <ProductSection />
         </main>
     );

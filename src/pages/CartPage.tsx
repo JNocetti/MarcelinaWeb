@@ -1,183 +1,333 @@
-// src/pages/CartPage.tsx
-import { useRef, useEffect, useState } from 'react';
-import MainNavBar from '../components/navbars/MainNavBar';
-import { useCart } from '../context/CartContext';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { products } from '../components/ProductSection';
+import {
+    Plus,
+    Minus,
+    Trash2,
+    MessageCircle,
+    ArrowRight,
+    ShoppingBag,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { media } from '../lib/media';
+import FadeInSection from '../components/FadeInSection';
+import { TricolorBars } from '../components/TricolorBars';
+import {
+    CATEGORY_META,
+    WHATSAPP_NUMBER,
+    formatQuantity,
+    isUnitProduct,
+    products,
+} from '../data/products';
 
-const ITEMS_PER_PAGE = 3;
+const SUGGEST_PAGE_SIZE = 4;
 
 const CartPage = () => {
-    const { cartItems, updateQuantity, removeItem, addItem } = useCart();
-    const isUnit = (name: string) => name.toLowerCase().includes('envasada');
+    const { cartItems, updateQuantity, removeItem, addItem, clearCart } = useCart();
+    const [confirmClear, setConfirmClear] = useState(false);
+    const [suggestPage, setSuggestPage] = useState(0);
 
-    // Guarda/restaura scroll vertical
-    const preserveScroll = (fn: () => void) => {
-        const y = window.scrollY;
-        fn();
-        setTimeout(() => window.scrollTo(0, y), 0);
+    const buildWhatsappMessage = () => {
+        if (!cartItems.length) return '';
+        const lines = cartItems.map((item) => {
+            const unit = isUnitProduct(item.product.name);
+            return `${item.product.name} (${formatQuantity(item.quantity, unit)})`;
+        });
+        return encodeURIComponent(
+            `Hola, quisiera hacer un pedido en Chacinados La Marcelina:\n- ${lines.join('\n- ')}`
+        );
     };
 
-    const formatDisplay = (qty: number, unit: boolean): string => {
-        if (qty == null || isNaN(qty)) return '';
-        if (unit) return `${qty} unid.`;
-        if (qty < 1) return `${Math.round(qty * 1000)} gr.`;
-        const [i, d] = qty.toFixed(1).split('.');
-        return d === '0' ? `${i} kg` : `${i},${d} kg`;
+    const stepItem = (name: string, current: number, delta: number) => {
+        const unit = isUnitProduct(name);
+        updateQuantity(name, unit ? current + delta : current + delta * 0.1);
     };
 
-    // Productos sugeridos
-    const suggestions = products.filter(
-        (p) => !cartItems.some((ci) => ci.product.name === p.name)
+    const suggestions = useMemo(
+        () => products.filter((p) => !cartItems.some((ci) => ci.product.name === p.name)),
+        [cartItems]
     );
 
-    // Paginación de sugerencias
-    const totalPages = Math.ceil(suggestions.length / ITEMS_PER_PAGE);
-    const [page, setPage] = useState(0);
-    const suggestRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!suggestRef.current) return;
-        const idx = page * ITEMS_PER_PAGE;
-        const child = suggestRef.current.children[idx] as HTMLElement | undefined;
-        child?.scrollIntoView({ behavior: 'smooth', inline: 'start' });
-        window.scrollTo(0, window.scrollY);
-    }, [page, suggestions]);
+    const totalSuggestPages = Math.max(1, Math.ceil(suggestions.length / SUGGEST_PAGE_SIZE));
+    const safePage = Math.min(suggestPage, totalSuggestPages - 1);
+    const visibleSuggestions = suggestions.slice(
+        safePage * SUGGEST_PAGE_SIZE,
+        safePage * SUGGEST_PAGE_SIZE + SUGGEST_PAGE_SIZE
+    );
 
     return (
-        <main>
-            <MainNavBar />
-            <div className="h-14" />
-
-            <section className="container mx-auto px-4 sm:px-6 md:px-8 pb-12">
-                {cartItems.length > 0 && (
-                    <h1 className="text-3xl font-bold mb-6">Tu Carrito</h1>
-                )}
-
-                {cartItems.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20 space-y-6">
-                        <h2 className="text-2xl font-semibold">¡Tu carrito está vacío!</h2>
-                        <p className="text-gray-600 text-center max-w-md">
-                            Navega por nuestros productos y agrégalos al carrito para comenzar tu pedido.
+        <main id="contenido" className="cart-page-wrap">
+            <div className="catalog-banner">
+                <div className="page catalog-banner-inner">
+                    <div>
+                        <p className="kicker">
+                            <TricolorBars />
+                            <span>Gestión del pedido</span>
                         </p>
-                        <Link
-                            to="/productos"
-                            onMouseDown={(e) => e.preventDefault()}
-                            className="bg-red-600 hover:bg-red-700 text-white font-medium px-6 py-2 rounded-lg shadow transition"
-                        >
-                            Ver productos
-                        </Link>
+                        <h1 className="page-title">Tu pedido</h1>
+                        <p className="body-lead">
+                            Revisá los productos y cantidades seleccionadas. Cuando estés listo, envianos el detalle por WhatsApp para coordinar retiro o entrega.
+                        </p>
                     </div>
+                    {cartItems.length > 0 && (
+                        <div className="catalog-summary-stat">
+                            <strong>{cartItems.length}</strong>
+                            <span>{cartItems.length === 1 ? 'producto' : 'productos'}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <section className="page cart-content">
+                {cartItems.length === 0 ? (
+                    <FadeInSection className="cart-empty">
+                        <div className="cart-empty-icon" aria-hidden="true">
+                            <ShoppingBag size={28} strokeWidth={1.6} />
+                        </div>
+                        <h2>Tu pedido está vacío</h2>
+                        <p>
+                            Recorré nuestro catálogo de chacinados frescos, cocidos y secos para ir sumando tus favoritos.
+                        </p>
+                        <Link to="/productos" className="btn btn-primary">
+                            <span>Explorar productos</span>
+                            <ArrowRight size={16} aria-hidden="true" className="btn-arrow" />
+                        </Link>
+                    </FadeInSection>
                 ) : (
-                    <div className="space-y-4 mb-12">
-                        {cartItems.map((item) => {
-                            const qty = item.quantity;
-                            const unit = isUnit(item.product.name);
-                            const disp = formatDisplay(qty, unit);
-                            return (
-                                <div
-                                    key={item.product.name}
-                                    className="flex flex-col sm:flex-row items-center bg-white rounded-xl shadow-md p-4"
-                                >
-                                    <img
-                                        src={item.product.img}
-                                        alt={item.product.name}
-                                        className="w-24 h-24 object-contain bg-gray-50 rounded mb-4 sm:mb-0 sm:mr-6"
-                                    />
-                                    <div className="flex-grow">
-                                        <h2 className="font-semibold text-lg mb-2">
-                                            {item.product.name}
-                                        </h2>
-                                        <div className="flex items-center space-x-2">
-                                            <input
-                                                type="number"
-                                                min={unit ? 1 : 0.1}
-                                                step={unit ? 1 : 0.1}
-                                                value={qty}
-                                                onChange={(e) =>
-                                                    preserveScroll(() =>
-                                                        updateQuantity(
-                                                            item.product.name,
-                                                            parseFloat(e.target.value)
-                                                        )
-                                                    )
-                                                }
-                                                className="w-20 border rounded text-center"
-                                            />
-                                            {disp && <span className="text-gray-700">{disp}</span>}
-                                        </div>
-                                    </div>
+                    <div className="cart-layout">
+                        <div className="cart-items-col">
+                            <div className="cart-list-head">
+                                <span>Productos seleccionados</span>
+                                {confirmClear ? (
+                                    <span className="clear-confirm">
+                                        <span>¿Vaciar pedido?</span>
+                                        <button
+                                            type="button"
+                                            className="clear-confirm-yes"
+                                            onClick={() => {
+                                                clearCart();
+                                                setConfirmClear(false);
+                                            }}
+                                        >
+                                            Sí, vaciar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="clear-confirm-no"
+                                            onClick={() => setConfirmClear(false)}
+                                        >
+                                            Cancelar
+                                        </button>
+                                    </span>
+                                ) : (
                                     <button
-                                        onClick={() =>
-                                            preserveScroll(() => removeItem(item.product.name))
-                                        }
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        className="mt-4 sm:mt-0 text-red-600 hover:text-red-800 self-end"
-                                        aria-label="Eliminar producto"
+                                        type="button"
+                                        className="clear-link"
+                                        onClick={() => setConfirmClear(true)}
                                     >
-                                        <Trash2 className="h-6 w-6" />
+                                        Vaciar pedido
                                     </button>
-                                </div>
-                            );
-                        })}
+                                )}
+                            </div>
+
+                            <div className="cart-list">
+                                {cartItems.map((item) => {
+                                    const unit = isUnitProduct(item.product.name);
+                                    const meta = CATEGORY_META[item.product.type];
+                                    return (
+                                        <article key={item.product.name} className="cart-line">
+                                            <div className={`cart-thumb studio-frame${item.product.img.includes('salame-milan') ? ' is-contain' : ''}`}>
+                                                <img
+                                                    src={media(item.product.img)}
+                                                    alt={item.product.name}
+                                                />
+                                            </div>
+
+                                            <div className="cart-item-info">
+                                                <span className="product-type-line">
+                                                    <span
+                                                        className="cat-dot"
+                                                        style={{ backgroundColor: meta.color }}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {item.product.type}
+                                                </span>
+                                                <h2 className="cart-item-name">{item.product.name}</h2>
+                                                <div className="qty-control-row compact">
+                                                    <div className="qty-stepper">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                stepItem(item.product.name, item.quantity, -1)
+                                                            }
+                                                            aria-label={`Disminuir cantidad de ${item.product.name}`}
+                                                            disabled={
+                                                                unit ? item.quantity <= 1 : item.quantity <= 0.1
+                                                            }
+                                                        >
+                                                            <Minus size={14} />
+                                                        </button>
+                                                        <input
+                                                            type="number"
+                                                            aria-label={`Cantidad de ${item.product.name}`}
+                                                            min={unit ? 1 : 0.1}
+                                                            step={unit ? 1 : 0.1}
+                                                            value={item.quantity}
+                                                            onChange={(e) =>
+                                                                updateQuantity(
+                                                                    item.product.name,
+                                                                    parseFloat(e.target.value)
+                                                                )
+                                                            }
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                stepItem(item.product.name, item.quantity, 1)
+                                                            }
+                                                            aria-label={`Aumentar cantidad de ${item.product.name}`}
+                                                        >
+                                                            <Plus size={14} />
+                                                        </button>
+                                                    </div>
+                                                    <span className="qty-formatted">
+                                                        {formatQuantity(item.quantity, unit)}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                className="cart-remove-btn"
+                                                onClick={() => removeItem(item.product.name)}
+                                                aria-label={`Quitar ${item.product.name} del pedido`}
+                                            >
+                                                <Trash2 size={17} />
+                                                <span>Quitar</span>
+                                            </button>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <aside className="cart-summary-card" aria-label="Resumen del pedido">
+                            <TricolorBars light />
+                            <h2 className="cart-summary-title">Resumen</h2>
+
+                            <ul className="cart-summary-list">
+                                {cartItems.map((item) => {
+                                    const unit = isUnitProduct(item.product.name);
+                                    return (
+                                        <li key={item.product.name}>
+                                            <span>{item.product.name}</span>
+                                            <strong>{formatQuantity(item.quantity, unit)}</strong>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+
+                            <p className="cart-summary-note">
+                                Confirmamos disponibilidad, peso final y horario de retiro o entrega directamente por WhatsApp.
+                            </p>
+
+                            <a
+                                className="btn btn-whatsapp btn-block"
+                                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${buildWhatsappMessage()}`}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <MessageCircle size={18} aria-hidden="true" />
+                                <span>Coordinar por WhatsApp</span>
+                            </a>
+
+                            <Link to="/productos" className="cart-continue-link">
+                                Seguir explorando productos
+                            </Link>
+                        </aside>
                     </div>
                 )}
+            </section>
 
-                {/* Sugerencias */}
-                <h2 className="text-2xl font-semibold mb-4">Agrega más productos!</h2>
-                <div className="relative mb-12">
-                    <button
-                        onClick={() => setPage((p) => Math.max(p - 1, 0))}
-                        disabled={page === 0}
-                        onMouseDown={(e) => e.preventDefault()}
-                        className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-white p-2 rounded-full shadow disabled:opacity-50 z-10"
-                        aria-label="Anterior sugerencias"
-                    >
-                        <ChevronLeft className="h-5 w-5 text-gray-700" />
-                    </button>
-                    <div
-                        ref={suggestRef}
-                        className="flex overflow-x-auto hide-scrollbar space-x-4 px-4 sm:px-6"
-                    >
-                        {suggestions.map((p, idx) => {
-                            const unit = isUnit(p.name);
-                            const inPage = Math.floor(idx / ITEMS_PER_PAGE) === page;
-                            return (
-                                <div
-                                    key={p.name}
-                                    className={`flex-shrink-0 w-full sm:w-1/2 md:w-1/3 bg-white rounded-xl shadow-md hover:shadow-lg transition p-4 flex flex-col ${
-                                        !inPage
-                                    }`}
-                                >
-                                    <img
-                                        src={p.img}
-                                        alt={p.name}
-                                        className="w-full h-36 object-contain bg-gray-50 rounded mb-4"
-                                    />
-                                    <h3 className="font-semibold text-lg mb-2">{p.name}</h3>
+            {suggestions.length > 0 && (
+                <section className="section-sand">
+                    <div className="page">
+                        <div className="section-head">
+                            <div>
+                                <p className="kicker">Completá tu tabla</p>
+                                <h2 className="section-title">También podés sumar</h2>
+                            </div>
+                            {totalSuggestPages > 1 && (
+                                <div className="suggest-pager">
                                     <button
-                                        onClick={() => preserveScroll(() => addItem(p, unit ? 1 : 0.1))}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        className="mt-auto bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition"
+                                        type="button"
+                                        onClick={() => setSuggestPage((p) => Math.max(0, p - 1))}
+                                        disabled={safePage === 0}
+                                        aria-label="Ver sugerencias anteriores"
                                     >
-                                        Añadir
+                                        <ChevronLeft size={18} />
+                                    </button>
+                                    <span>
+                                        {safePage + 1} / {totalSuggestPages}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setSuggestPage((p) => Math.min(totalSuggestPages - 1, p + 1))
+                                        }
+                                        disabled={safePage >= totalSuggestPages - 1}
+                                        aria-label="Ver más sugerencias"
+                                    >
+                                        <ChevronRight size={18} />
                                     </button>
                                 </div>
-                            );
-                        })}
+                            )}
+                        </div>
+
+                        <div className="suggest-grid">
+                            {visibleSuggestions.map((product) => {
+                                const unit = isUnitProduct(product.name);
+                                const meta = CATEGORY_META[product.type];
+                                return (
+                                    <article key={product.name} className="suggest-card">
+                                        <div className={`studio-frame${product.img.includes('salame-milan') ? ' is-contain' : ''}`}>
+                                            <img
+                                                src={media(product.img)}
+                                                alt={product.name}
+                                                loading="lazy"
+                                            />
+                                            {unit && (
+                                                <span className="product-badge">Envasada</span>
+                                            )}
+                                        </div>
+                                        <div className="suggest-card-body">
+                                            <span className="product-type-line">
+                                                <span
+                                                    className="cat-dot"
+                                                    style={{ backgroundColor: meta.color }}
+                                                    aria-hidden="true"
+                                                />
+                                                {product.type}
+                                            </span>
+                                            <h3 className="product-title-sm">{product.name}</h3>
+                                            <button
+                                                type="button"
+                                                className="quick-add-btn"
+                                                onClick={() => addItem(product, unit ? 1 : 0.1)}
+                                            >
+                                                <Plus size={14} strokeWidth={2.3} aria-hidden="true" />
+                                                <span>Sumar</span>
+                                            </button>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
                     </div>
-                    <button
-                        onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
-                        disabled={page >= totalPages - 1}
-                        onMouseDown={(e) => e.preventDefault()}
-                        className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-white p-2 rounded-full shadow disabled:opacity-50 z-10"
-                        aria-label="Siguiente sugerencias"
-                    >
-                        <ChevronRight className="h-5 w-5 text-gray-700" />
-                    </button>
-                </div>
-            </section>
+                </section>
+            )}
         </main>
     );
 };
